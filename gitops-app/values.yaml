@@ -9,7 +9,7 @@ replicaCount: 2
 image:
   repository: ghcr.io/ronnie5d123/gitops-k8s-platform
   pullPolicy: IfNotPresent
-  tag: "sha-300d3521109f2ba9715c0a0dc945e4740b91db8f"
+  tag: "sha-e686e3a0d2760a85be0ca0829cd7cb6920038386"
 
 # This is for the secrets for pulling an image from a private repository more information can be found here: https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/
 imagePullSecrets: []
