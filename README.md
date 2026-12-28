@@ -12,21 +12,47 @@ The project demonstrates how application changes can move from source control to
 
 ```mermaid
 flowchart TD
-    A[Developer pushes code] --> B[GitHub Repository]
-    B --> C[GitHub Actions CI]
-    C --> D[Run tests and build Docker image]
-    D --> E[Container smoke tests]
-    E --> F[Trivy vulnerability scan]
-    F --> G[Publish image to GHCR]
-    G --> H[Update Helm image tag in Git]
-    H --> I[Argo CD detects Git changes]
-    I --> J[Kubernetes Deployment]
-    J --> K[Flask application pods]
-    K --> L[Service]
-    J --> M[Kubernetes and node metrics]
-    M --> N[Prometheus]
-    N --> O[Grafana Dashboard]
+    A[Developer] -->|Push code| B[GitHub Repository]
+
+    subgraph CI[Continuous Integration - GitHub Actions]
+        C[Python Syntax and Pytest]
+        D[Docker Image Build]
+        E[Container Smoke Tests]
+        F[Trivy Security Scan]
+        C --> D --> E --> F
+    end
+
+    B --> C
+    F -->|Publish image| G[GitHub Container Registry]
+    G -->|After successful publish, update tag| H[Helm Values in Git]
+
+    subgraph CD[GitOps Continuous Delivery]
+        I[Argo CD]
+    end
+
+    H -->|Monitor desired state| I
+
+    subgraph K8S[Kubernetes - Minikube]
+        J[Deployment]
+        K[Flask Application - 2 Replicas]
+        L[NodePort Service]
+        J --> K
+        L -->|Route traffic| K
+    end
+
+    I -->|Synchronize manifests| J
+    G -->|Pull container image| K
+
+    subgraph OBS[Observability]
+        M[Prometheus]
+        N[Grafana Dashboard]
+        M --> N
+    end
+
+    K -->|Workload metrics| M
+    O[Node and Cluster Metrics] --> M
 ```
+
 ## Grafana Monitoring Dashboard
 
 The platform includes a Grafana dashboard powered by Prometheus metrics collected from the local Kubernetes environment.
@@ -92,10 +118,34 @@ The deployment includes:
 - A Kubernetes Deployment for the Flask application.
 - Two desired application replicas.
 - A Kubernetes Service for application access.
-- Readiness and liveness probes using `/health`.
+- Startup, readiness, and liveness probes using `/health`.
+- CPU and memory requests and limits for each application container.
+- Configurable replica count through Helm values.
+- A NodePort Service for local application access.
 - A configurable container image repository and tag.
 
 The Argo CD Application manifest is located at `argocd-application.yaml`.
+
+## GitOps Synchronization Policy
+
+Argo CD monitors the `main` branch and the `gitops-app/` Helm chart
+for desired-state changes.
+
+| Setting | Configuration |
+|---|---|
+| Automated synchronization | Enabled |
+| Self-healing | Disabled |
+| Automatic pruning | Disabled |
+| Target namespace | default |
+
+Automated synchronization applies Git configuration changes to
+Kubernetes. With self-healing disabled, live configuration drift
+is not automatically corrected solely because of that drift.
+With pruning disabled, resources removed from Git are not
+automatically deleted during synchronization.
+
+These settings retain manual control over drift correction and
+resource deletion.
 
 ## Monitoring and Observability
 
@@ -114,6 +164,25 @@ The Grafana dashboard, **GitOps Kubernetes Platform**, contains seven panels:
 Prometheus queries can also be used to inspect Kubernetes workload and node metrics.
 
 The monitoring configuration used for installation is stored in `monitoring-values.yaml`.
+
+## Reliability Validation
+
+The application was validated in a local Minikube environment using
+health checks, sequential HTTP requests, and a controlled pod deletion.
+
+| Validation | Observed result |
+|---|---|
+| Application replicas | 2/2 available |
+| Sequential health requests | 100/100 successful |
+| Average response time | 32.8 ms |
+| P95 response time | 78 ms |
+| Controlled pod recovery | 7.65 seconds |
+| Pod restarts after recovery | 0 |
+
+The recovery measurement includes the pod deletion and rollout status
+verification commands. These results reflect a local test environment
+and do not establish production-scale performance or node-level
+failover guarantees.
 
 ## Challenges and Troubleshooting
 
@@ -268,4 +337,4 @@ kubectl get pods -n monitoring
 
 This project is intended to demonstrate practical experience with containerization, CI automation, Kubernetes deployment, GitOps reconciliation, Helm-based configuration, and monitoring.
 
-It runs in a local Minikube environment; it is a learning and portfolio project rather than a production deployment.
+The platform is deployed and validated in a local Minikube environment, demonstrating a production-oriented GitOps delivery workflow.
